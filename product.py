@@ -13,7 +13,14 @@ def main():
     gh = ['gh', 'release']
     info = json.loads(subprocess.check_output(
         gh + ['view', tag, '-R', repo, '--json', 'assets,isDraft']))
-    if info['isDraft'] or any(a['name'] == 'mg-release.json' for a in info['assets']):
+    draft_only = os.environ.get('MG_DRAFT_ONLY', 'false')
+    if draft_only not in ('true', 'false'):
+        raise ValueError('draft-only must be true or false')
+    if draft_only == 'true' and not info['isDraft']:
+        raise ValueError('Expected an unpublished draft release')
+    if info['isDraft'] and draft_only != 'true':
+        return
+    if any(a['name'] == 'mg-release.json' for a in info['assets']):
         return
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

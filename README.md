@@ -57,6 +57,8 @@ In the product’s tag workflow, grant the packaging job `contents: write` and r
     token: ${{ github.token }}
 ```
 
+For games that sign before publication, set `draft-only: "true"` under `with` and run the action on the release tag after uploading all intended archives. This mode requires a draft and leaves it unpublished. By default the action skips drafts. The catalog only lists the release after publication.
+
 Confirm the release now includes one inventory ZIP per detected platform and the signed `mg-release.json` descriptor.
 
 ## Publish a VST3 plugin

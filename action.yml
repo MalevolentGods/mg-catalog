@@ -1,6 +1,10 @@
 name: MG portable game packages
-description: Package available Windows and macOS builds from a published GitHub release on macOS
+description: Package available Windows and macOS builds from a GitHub release on macOS
 inputs:
+  draft-only:
+    description: Sign an unpublished draft and fail if it is already public
+    required: false
+    default: "false"
   signing-key:
     required: true
     description: Registered product Ed25519 private key
@@ -13,6 +17,7 @@ runs:
     - shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
+        MG_DRAFT_ONLY: ${{ inputs.draft-only }}
         MG_KEY: ${{ inputs.signing-key }}
       run: |
         set -eu
