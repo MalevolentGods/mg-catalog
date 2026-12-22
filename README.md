@@ -41,3 +41,5 @@ A maintainer reviews discovery, insert, audio, editor, preset and project recall
 ```
 
 Windows uses windows-x86_64 and Ableton Live. REAPER uses scope smoke. A missing result, fail or smoke check cannot enable automatic updates. Remove or replace an invalidated result and run reconciliation. Remove the release or its descriptor to withdraw a build.
+
+Record a reproducible platform blocker in holds.json using the exact archive SHA-256 and a public explanation. The launcher blocks adoption, installation and restore of that package while the hold is in effect. Other platforms remain independent.

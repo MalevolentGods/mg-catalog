@@ -150,6 +150,7 @@ def reconcile_plugins(key):
     dest = Path('docs/plugins.json')
     old = verify('catalog',json.loads(dest.read_text()),KIND) if dest.exists() else dict(plugins=[],sequence=0)
     previous = {(p['id'],r['tag']):r for p in old['plugins'] for r in p['versions']}
+    holds = json.loads(Path('holds.json').read_text())
     evidence = json.loads(Path('host-results.json').read_text())
     plugins = []
     for identity,product in REGISTRY.items():
@@ -182,6 +183,7 @@ def reconcile_plugins(key):
                         check(prior['builds'][n]['inventory']==row['inventory'])
                     else:
                         validate(identity,tag,row,n==0,read(base+name,b['archiveBytes']))
+                    row['hold']=holds.get(b['archiveSha256'],'')
                     row['results']=[]
                     for result in evidence:
                         if (result['id'],result['tag'],result['target'])!=(identity,tag,b['target']):
