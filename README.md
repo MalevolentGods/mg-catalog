@@ -12,14 +12,20 @@ The action adds two inventory ZIPs and a signed mg-release.json. The catalog pub
 
 ## Verifying preview downloads
 
-Download the ZIP for your platform, SHA256SUMS and SHA256SUMS.sig from the same release. Keep a trusted copy of [launcher.pub](launcher.pub) for future updates. Verify the checksum list with OpenSSL 3 or later.
+Download the Mac ZIP or the Windows setup executable, SHA256SUMS and SHA256SUMS.sig from the same release. Keep a trusted copy of [launcher.pub](launcher.pub) for future updates. Verify the checksum list with OpenSSL 3 or later.
 
 ```sh
 openssl pkeyutl -verify -pubin -inkey launcher.pub -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
 ```
 
-Compare the full SHA-256 value in the verified list with the output of `shasum -a 256 MG-Launcher-macOS-arm64.zip` or `Get-FileHash .\MG-Launcher-Windows-x64.zip -Algorithm SHA256`. Stop if verification fails. These signatures are separate from Apple Developer ID and Windows code signing.
+Compare the full SHA-256 value in the verified list with the output of `shasum -a 256 MG-Launcher-macOS-arm64.zip` or `Get-FileHash .\MG-Launcher-Windows-x64-Setup.exe -Algorithm SHA256`. Stop if verification fails. These signatures are separate from Apple Developer ID and Windows code signing.
 
-## Trying updates
+## Updating MG Launcher
 
-Choose a version in Discover. Aegean Cities requires **Enable prereleases**. Installing an earlier version lets you test **Update**. Select an older release to roll back. Updates and rollbacks download the selected package, so keep a network connection for those steps. Use **Play** from Library to launch installed games offline. To update the launcher, quit it and replace the app with a verified download for the same platform.
+Preview 1 needs one manual upgrade. Quit the old launcher first. On Apple Silicon Macs, extract the ZIP and replace the original MG Launcher Preview.app. Keep its original name. On Windows 11 x64, run the per-user setup executable. Use the new shortcut instead of the portable Preview 1 executable. The library and preferences stay in the same location.
+
+Starting with Preview 2, the app checks for a newer launcher at startup and every six hours. Select **Check for launcher updates** at any time. Read the release notes, then choose **Update and restart** or **Later**. The launcher verifies a signed release notice and the version-specific package signature before installing. If checks are unavailable, retry later. You can still use your library.
+
+## Trying game updates
+
+Choose a version in Discover. Aegean Cities requires **Enable prereleases**. Installing an earlier version lets you test **Update**. Select an older release to roll back. Updates and rollbacks download the selected package, so keep a network connection for those steps. Use **Play** from Library to launch installed games offline.
