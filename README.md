@@ -108,8 +108,20 @@ Record REAPER checks as `smoke`. Missing results, failures and smoke checks cann
 
 For a reproducible blocker, add the affected archive SHA-256 and a public explanation to [holds.json](holds.json). This blocks adoption, installation and restore for that package only.
 
+## Notify the catalog after a release
+
+Add a separate job after packaging or recovery. Grant it `contents: read` and `actions: write` in the product repository. Call `MalevolentGods/mg-catalog/notify@REVIEWED_SHA` with the release `tag`. For releases published by hand, use the published event, after packaging if needed. GitHub can suppress release events created with the workflow token, so automated publishers call the action directly too.
+
+The action skips drafts and checks the signed descriptor and uploaded assets. It dispatches the product’s `notify-catalog.yml` on main. That workflow checks the release again and runs the pinned action in `publish` mode. A short-lived app token requests reconciliation on catalog main. The catalog independently scans every registered release. Overlapping requests can share a scan.
+
+### Configure the notifier
+
+Install the private MalevolentGods app only on mg-catalog with Actions write access. No webhook or Contents write access is needed. In each product, restrict the `catalog-notify` environment to the main branch. Set the environment variable `MG_CATALOG_CLIENT_ID` and secret `MG_CATALOG_PRIVATE_KEY`. Protect workflow changes on main. The notification workflow must never check out product code or run release artifacts. The product signing key and catalog signing key stay in their respective packaging and publishing jobs.
+
+Rotate the shared app key by replacing it in every environment, testing both owners and revoking the previous key. Revoke a compromised key immediately. To pause delivery, disable the local notification workflows and reconcile manually until service resumes.
+
 ## Verify publication
 
-The [Reconcile preview releases workflow](.github/workflows/catalog.yml) runs hourly at 17 minutes past the hour. To publish sooner, run it manually from GitHub Actions in this repository. Check the relevant verification step and the Pages deployment. One catalog can publish even if the other fails.
+The [Reconcile preview releases workflow](.github/workflows/catalog.yml) also runs on a schedule at 17 minutes past the hour. GitHub can delay scheduled runs. If dispatch fails, rerun only the failed notification job or run Notify catalog on main with the existing tag. A successful dispatch means GitHub accepted the request. Check the reconciliation and Pages deployment, then verify the live signed feed contains the release and expected platforms. If needed, run reconciliation manually from GitHub Actions in this repository. One catalog can publish even if the other fails.
 
 If a release is missing, check that it is public, out of draft and has the expected signed descriptor. Publish fixes under a new tag. Never overwrite a published package.
