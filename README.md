@@ -55,6 +55,8 @@ Confirm the release includes two package ZIPs, `mg-vst3-notices.zip` and the sig
 
 ### Review host compatibility
 
+For full VST3 reviews, choose OpenStudio, Ableton Live or both independently on each platform. For example, one maintainer uses OpenStudio on macOS (`darwin-aarch64`) and Ableton Live on Windows (`windows-x86_64`).
+
 For each exact package, have a maintainer review discovery, insertion, audio, editor behavior, presets and project recall. Submit one current record per host and package to [host-results.json](host-results.json) through a reviewed change. Copy `archiveSha256` from the signed descriptor. Keep raw logs, local paths and projects private.
 
 ```json
@@ -73,7 +75,7 @@ For each exact package, have a maintainer review discovery, insertion, audio, ed
 }
 ```
 
-Use OpenStudio on `darwin-aarch64` and Ableton Live on `windows-x86_64` for full reviews. Record REAPER checks as `smoke`. Missing results, failures and smoke checks cannot enable automatic updates.
+Record REAPER checks as `smoke`. Missing results, failures and smoke checks cannot enable automatic updates.
 
 For a reproducible blocker, add the affected archive SHA-256 and a public explanation to [holds.json](holds.json). This blocks adoption, installation and restore for that package only.
 
