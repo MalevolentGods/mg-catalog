@@ -1,45 +1,84 @@
 # MG Launcher developer catalog
 
-[Download the latest preview](https://github.com/MalevolentGods/mg-catalog/releases) · [Signed catalog](https://malevolentgods.github.io/mg-catalog/preview.json)
+MG Catalog turns published GitHub releases into installable game and VST3 packages for MG Launcher. A GitHub Action in each product repository packages both platforms and signs a release descriptor. This repository verifies those releases and publishes separate signed [game](https://malevolentgods.github.io/mg-catalog/preview.json) and [plugin](https://malevolentgods.github.io/mg-catalog/plugins.json) catalogs.
 
-The launcher and playtest games are unsigned previews. Check SHA256SUMS before opening a download. macOS or Windows may warn or block launch. Respect your device policies. Back up saves before switching versions.
+## Register a product
 
-## Publishing games
+1. Choose a lowercase product ID such as `heavy-ordnance` or `lattice`. Get the numeric repository ID with `gh api repos/OWNER/REPO --jq .id`.
+2. Add an entry under that product ID in the appropriate registry. Both registries use `number` for the repository ID and include `name`, `genre` and `description`.
+   - **Games** — In [games.json](games.json), also set `repo` to `OWNER/REPO` and `exe` to the Windows executable filename.
+   - **VST3 plugins** — In [plugins.json](plugins.json), set `classId` to the processor class ID as 32 uppercase hexadecimal digits. The publisher expects the repository at `MalevolentGods/<id>-vst`.
+3. Commit the product’s Ed25519 public key in PEM format as `<id>.pub` at the catalog root. Store the private PEM only in the product repository’s release workflow secrets. The examples use `MG_GAME_SIGNING_KEY` and `MG_VST3_SIGNING_KEY`.
+4. Merge the registration. Replace `REVIEWED_SHA` below with the full commit SHA of a reviewed catalog revision that includes the product.
 
-Register the numeric GitHub repository ID, display information and Windows executable in games.json. Add the product public key in PEM format as GAME-ID.pub. The corresponding Ed25519 key belongs only in the approved game packaging workflow. Pin this action to a reviewed commit. The macOS runner needs a published version tag, one macOS DMG or ZIP containing the named app, and one portable Windows x64 ZIP. This action never runs the games.
+## Publish a game
 
-The action adds two inventory ZIPs and a signed mg-release.json. The catalog publisher validates both platforms before publishing. Drafts and releases without descriptors are skipped. Publish fixes with a new tag. The public catalog never needs a GitHub token on end users' devices.
+Create a public GitHub release for a tag such as `v1.2.0` or `v1.2.0-beta.1`. Attach exactly one original asset per platform. Use the registered `name` for `<Name>` and avoid symlinks in the game files.
 
-## Verifying preview downloads
+| Platform | Asset pattern | Required layout |
+| --- | --- | --- |
+| Apple Silicon | `*macOS*.dmg` or `*macOS*.zip` | `<Name>.app/Contents/MacOS/<Name>` at the image or archive root |
+| Windows x64 | `*Windows*x64*.zip` | Portable game with the registered `exe` at the archive root |
 
-Download the Mac ZIP or the Windows setup executable, SHA256SUMS and SHA256SUMS.sig from the same release. Keep a trusted copy of [launcher.pub](launcher.pub) for future updates. Verify the checksum list with OpenSSL 3 or later.
+In the product’s tag workflow, grant the packaging job `contents: write` and run this step on macOS after both uploads finish.
 
-```sh
-openssl pkeyutl -verify -pubin -inkey launcher.pub -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
+```yaml
+- name: Package game for MG Launcher
+  uses: MalevolentGods/mg-catalog@REVIEWED_SHA
+  with:
+    signing-key: ${{ secrets.MG_GAME_SIGNING_KEY }}
+    token: ${{ github.token }}
 ```
 
-Compare the full SHA-256 value in the verified list with the output of `shasum -a 256 MG-Launcher-macOS-arm64.zip` or `Get-FileHash .\MG-Launcher-Windows-x64-Setup.exe -Algorithm SHA256`. Stop if verification fails. These signatures are separate from Apple Developer ID and Windows code signing.
+Confirm the release now includes two inventory ZIPs and the signed `mg-release.json` descriptor.
 
-## Updating MG Launcher
+## Publish a VST3 plugin
 
-Preview 1 needs one manual upgrade. Quit the old launcher first. On Apple Silicon Macs, extract the ZIP and replace the original MG Launcher Preview.app. Keep its original name. On Windows 11 x64, run the per-user setup executable. Use the new shortcut instead of the portable Preview 1 executable. The library and preferences stay in the same location.
+Include a root `LICENSE` in the tagged source. Publish a public release such as `v1.2.0` and attach one binary archive per platform. Use filenames such as `Lattice-mac-arm64.zip` and `Lattice-windows-x64.zip`. The Mac archive can also end in `arm64.tar.gz`. Reserve the `mg-` prefix for generated assets and keep `source` out of binary archive names.
 
-Starting with Preview 2, the app checks for a newer launcher at startup and every six hours. Select **Check for launcher updates** at any time. Read the release notes, then choose **Update and restart** or **Later**. The launcher verifies a signed release notice and the version-specific package signature before installing. If checks are unavailable, retry later. You can still use your library.
+Place the bundle at the archive root, using the registered name exactly.
 
-## Trying game updates
+- **Apple Silicon** — `<Name>.vst3/Contents/MacOS/<Name>`
+- **Windows x64** — `<Name>.vst3/Contents/x86_64-win/<Name>.vst3`
 
-Choose a version in Discover. Aegean Cities requires **Enable prereleases**. Installing an earlier version lets you test **Update**. Select an older release to roll back. Updates and rollbacks download the selected package, so keep a network connection for those steps. Use **Play** from Library to launch installed games offline.
+In the product’s tag workflow, grant the packaging job `contents: write` and run this step after both uploads finish.
 
-## Publishing VST3 plugins
+```yaml
+- name: Package VST3 for MG Launcher
+  uses: MalevolentGods/mg-catalog/vst3@REVIEWED_SHA
+  with:
+    signing-key: ${{ secrets.MG_VST3_SIGNING_KEY }}
+    token: ${{ github.token }}
+```
 
-The [signed plugin catalog](https://malevolentgods.github.io/mg-catalog/plugins.json) refreshes independently of games. Register the repository ID, display name and processor class ID in plugins.json and commit its public key as PRODUCT.pub. Give only the corresponding plugin repository its MG_VST3_SIGNING_KEY secret. Pin the vst3 action to a reviewed commit in a tag workflow after release creation. It adds two ZIPs, a license archive and a signed mg-plugin.json. Keep the original binaries, source releases and notices available. Never overwrite a published package. Fix it with a new release.
+Confirm the release includes two package ZIPs, `mg-vst3-notices.zip` and the signed `mg-plugin.json` descriptor. Keep the original binaries, source releases and notices available.
 
-A maintainer reviews discovery, insert, audio, editor, preset and project recall evidence for the exact build. Submit one current record per host and package in host-results.json by reviewed change. Use the package digest from the signed descriptor. Leave raw DAW logs, paths and projects out. The following is a schema example only.
+### Review host compatibility
+
+For each exact package, have a maintainer review discovery, insertion, audio, editor behavior, presets and project recall. Submit one current record per host and package to [host-results.json](host-results.json) through a reviewed change. Copy `archiveSha256` from the signed descriptor. Keep raw logs, local paths and projects private.
 
 ```json
-{"id":"lattice","tag":"v0.2.0","target":"darwin-aarch64","archiveSha256":"<64 hex characters>","host":"OpenStudio","hostVersion":"<version>","os":"<version>","scope":"full","outcome":"pass","reference":"<review ID>","reviewer":"<maintainer>"}
+{
+  "id": "lattice",
+  "tag": "v1.2.0",
+  "target": "darwin-aarch64",
+  "archiveSha256": "<64 hex characters>",
+  "host": "OpenStudio",
+  "hostVersion": "<version>",
+  "os": "<version>",
+  "scope": "full",
+  "outcome": "pass",
+  "reference": "<review ID>",
+  "reviewer": "<maintainer>"
+}
 ```
 
-Windows uses windows-x86_64 and Ableton Live. REAPER uses scope smoke. A missing result, fail or smoke check cannot enable automatic updates. Remove or replace an invalidated result and run reconciliation. Remove the release or its descriptor to withdraw a build.
+Use OpenStudio on `darwin-aarch64` and Ableton Live on `windows-x86_64` for full reviews. Record REAPER checks as `smoke`. Missing results, failures and smoke checks cannot enable automatic updates.
 
-Record a reproducible platform blocker in holds.json using the exact archive SHA-256 and a public explanation. The launcher blocks adoption, installation and restore of that package while the hold is in effect. Other platforms remain independent.
+For a reproducible blocker, add the affected archive SHA-256 and a public explanation to [holds.json](holds.json). This blocks adoption, installation and restore for that package only.
+
+## Verify publication
+
+The [Reconcile preview releases workflow](.github/workflows/catalog.yml) runs hourly at 17 minutes past the hour. To publish sooner, run it manually from GitHub Actions in this repository. Check the relevant verification step and the Pages deployment. One catalog can publish even if the other fails.
+
+If a release is missing, check that it is public, out of draft and has the expected signed descriptor. Publish fixes under a new tag. Never overwrite a published package.
