@@ -29,3 +29,15 @@ Starting with Preview 2, the app checks for a newer launcher at startup and ever
 ## Trying game updates
 
 Choose a version in Discover. Aegean Cities requires **Enable prereleases**. Installing an earlier version lets you test **Update**. Select an older release to roll back. Updates and rollbacks download the selected package, so keep a network connection for those steps. Use **Play** from Library to launch installed games offline.
+
+## Publishing VST3 plugins
+
+The [signed plugin catalog](https://malevolentgods.github.io/mg-catalog/plugins.json) refreshes independently of games. Register the repository ID, display name and processor class ID in plugins.json and commit its public key as PRODUCT.pub. Give only the corresponding plugin repository its MG_VST3_SIGNING_KEY secret. Pin the vst3 action to a reviewed commit in a tag workflow after release creation. It adds two ZIPs, a license archive and a signed mg-plugin.json. Keep the original binaries, source releases and notices available. Never overwrite a published package. Fix it with a new release.
+
+A maintainer reviews discovery, insert, audio, editor, preset and project recall evidence for the exact build. Submit one current record per host and package in host-results.json by reviewed change. Use the package digest from the signed descriptor. Leave raw DAW logs, paths and projects out. The following is a schema example only.
+
+```json
+{"id":"lattice","tag":"v0.2.0","target":"darwin-aarch64","archiveSha256":"<64 hex characters>","host":"OpenStudio","hostVersion":"<version>","os":"<version>","scope":"full","outcome":"pass","reference":"<review ID>","reviewer":"<maintainer>"}
+```
+
+Windows uses windows-x86_64 and Ableton Live. REAPER uses scope smoke. A missing result, fail or smoke check cannot enable automatic updates. Remove or replace an invalidated result and run reconciliation. Remove the release or its descriptor to withdraw a build.

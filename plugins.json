@@ -1,0 +1,6 @@
+{
+  "lattice": {"name":"Lattice","number":1503971339,"classId":"62E05E05D9DA4959A3BD20FA6F7A36D7","genre":"Drum instrument","description":"Build evolving drum patterns with a sample rack and rhythm generator."},
+  "polyhedra": {"name":"Polyhedra","number":1506400724,"classId":"44A21D7C604BE893F2C735A1E9586D0B","genre":"Instrument","description":"Shape resonant, physical-modelled sounds with a polyphonic instrument."},
+  "cumulus": {"name":"Cumulus","number":1502597451,"classId":"7044BEB7D99844DD80E7D12F065A7357","genre":"Audio effect","description":"Transform incoming audio with granular textures, delay and feedback."},
+  "marbls": {"name":"MARBLS","number":1502627128,"classId":"DEC67F85C62E4A2AAE8A10AF3EF67D81","genre":"Instrument","description":"Explore samples as a playable granular instrument."}
+}

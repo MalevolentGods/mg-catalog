@@ -1,0 +1,17 @@
+name: MG VST3 packages
+description: Package native VST3 files and sign a release inventory
+inputs:
+  signing-key:
+    description: Plugin signing key
+    required: true
+  token:
+    description: Release upload token
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        MG_KEY: ${{ inputs.signing-key }}
+      run: python3 "$GITHUB_ACTION_PATH/../plugins.py"
