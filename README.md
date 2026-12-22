@@ -23,6 +23,7 @@ MG Catalog hosts the signed update notices. Starting with Preview 5 the launcher
    - **VST3 plugins** — In [plugins.json](plugins.json), set `classId` to the processor class ID as 32 uppercase hexadecimal digits. The publisher expects the repository at `MalevolentGods/<id>-vst`.
 3. Commit the product’s Ed25519 public key in PEM format as `<id>.pub` at the catalog root. Store the private PEM only in the product repository’s release workflow secrets. The examples use `MG_GAME_SIGNING_KEY` and `MG_VST3_SIGNING_KEY`.
 4. Merge the registration. Replace `REVIEWED_SHA` below with the full commit SHA of a reviewed catalog revision that includes the product.
+5. [Configure the notifier](#configure-the-notifier) in the product repository before its first release. Games and VST3 plugins use the same GitHub App.
 
 ## Release on one or both platforms
 
@@ -116,7 +117,13 @@ The action skips drafts and checks the signed descriptor and uploaded assets. It
 
 ### Configure the notifier
 
-Install the private MalevolentGods app only on mg-catalog with Actions write access. No webhook or Contents write access is needed. In each product, restrict the `catalog-notify` environment to the main branch. Set the environment variable `MG_CATALOG_CLIENT_ID` and secret `MG_CATALOG_PRIVATE_KEY`. Protect workflow changes on main. The notification workflow must never check out product code or run release artifacts. The product signing key and catalog signing key stay in their respective packaging and publishing jobs.
+Reuse the existing **MG Catalog Notifier** GitHub App. Keep it installed only on `MalevolentGods/mg-catalog` with Actions write access. Adding a product requires no new installation, webhook or Contents write permission.
+
+1. Get the **Client ID** from the [app settings](https://github.com/organizations/MalevolentGods/settings/apps/mg-catalog-notifier). The numeric App ID and installation ID are different values. Obtain the shared private key PEM from secure storage or ask the app administrator to configure the secret.
+2. In the **product repository**, open **Settings → Environments** and create or select `catalog-notify`. Under **Deployment branches and tags**, choose **Selected branches and tags**. Allow only the branch `main` and no tags. Save this restriction before adding credentials.
+3. Under **Environment variables**, add `MG_CATALOG_CLIENT_ID` with the Client ID. Under **Environment secrets**, add `MG_CATALOG_PRIVATE_KEY` with the complete multiline app PEM, including its BEGIN and END lines. Keep the PEM out of the repository and workflow files. The product and catalog signing keys stay in their respective packaging and publishing jobs.
+4. Protect workflow changes on `main`. In `.github/workflows/notify-catalog.yml`, use `environment: catalog-notify` only on the job dispatched on `main`. Pass `client-id: ${{ vars.MG_CATALOG_CLIENT_ID }}` and `private-key: ${{ secrets.MG_CATALOG_PRIVATE_KEY }}` to the pinned [notification action](notify/action.yml) with `mode: publish`. This job must never check out product code or run release artifacts.
+5. Once the workflow is on `main` and a signed release is public, open **Actions → Notify catalog → Run workflow** in the product repository. Select `main` and enter the exact published tag. Confirm the job succeeds and `mg-catalog-notifier[bot]` starts a [catalog run](https://github.com/MalevolentGods/mg-catalog/actions/workflows/catalog.yml). [Verify publication](#verify-publication) in the live feed. This test reuses the existing release.
 
 Rotate the shared app key by replacing it in every environment, testing both owners and revoking the previous key. Revoke a compromised key immediately. To pause delivery, disable the local notification workflows and reconcile manually until service resumes.
 
