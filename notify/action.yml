@@ -1,0 +1,44 @@
+name: Request catalog reconciliation
+description: Check an uploaded release before dispatching a trusted workflow on main
+inputs:
+  tag:
+    description: Published release tag
+    required: true
+  mode:
+    description: request queues the local notifier, publish calls mg-catalog from protected main
+    default: request
+  client-id:
+    description: Catalog GitHub App client ID (publish only)
+  private-key:
+    description: Catalog GitHub App key (publish only)
+runs:
+  using: composite
+  steps:
+    - id: release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ inputs.tag }}
+        MODE: ${{ inputs.mode }}
+      run: python3 "$GITHUB_ACTION_PATH/notify.py" check
+    - if: steps.release.outputs.ready == 'true' && inputs.mode == 'request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ inputs.tag }}
+      run: python3 "$GITHUB_ACTION_PATH/notify.py" request
+    - id: app
+      if: steps.release.outputs.ready == 'true' && inputs.mode == 'publish'
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: MalevolentGods
+        repositories: mg-catalog
+        permission-actions: write
+    - if: steps.release.outputs.ready == 'true' && inputs.mode == 'publish'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.app.outputs.token }}
+        TAG: ${{ inputs.tag }}
+      run: python3 "$GITHUB_ACTION_PATH/notify.py" publish
