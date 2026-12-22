@@ -32,6 +32,12 @@ Check the detected platforms in the job log. A missing file counts as an omitted
 
 The launcher offers the latest compatible version independently on each OS. Registered products with no matching version stay visible in gray. The signed catalogs keep builds for both systems in `versions`, with other releases in `platformVersions`. Plugin registrations without any release for both systems go in `additionalPlugins`. Preview 5 and earlier ignore these new fields. Update the catalog publisher and launcher before adopting the new actions in product workflows.
 
+## Publish a prerelease
+
+MG Launcher supports prereleases for both games and VST3 plugins. Follow the same packaging steps below as for a stable release. Publish a public, non-draft GitHub release and either mark it as a prerelease or use a tag with a prerelease suffix such as `v1.2.0-beta.1`. Either signal marks the build as a prerelease in the catalog.
+
+Users opt in separately for each game or plugin. Select **Include prereleases** in MG Launcher, or **Enable prereleases** if only prereleases are available, then choose a version to install. Automatic plugin updates only select stable builds, so users must choose VST3 prereleases manually even after a full host review.
+
 ## Publish a game
 
 Create a public GitHub release for a tag such as `v1.2.0` or `v1.2.0-beta.1`. Attach exactly one original asset per platform you are shipping. Use the registered `name` for `<Name>` and avoid symlinks in the game files.
