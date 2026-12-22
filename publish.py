@@ -8,7 +8,12 @@ def check(value):
         raise ValueError('Invalid release data')
 
 def read(url,limit=8<<20):
-    with urllib.request.urlopen(url,timeout=90) as r:
+    request = urllib.request.Request(url)
+    # GitHub-hosted runners share anonymous API quotas. Never send this
+    # credential to a redirect, a release download or the client.
+    if url.startswith('https://api.github.com/repos/') and os.getenv('GH_TOKEN'):
+        request.add_unredirected_header('Authorization', 'Bearer ' + os.environ['GH_TOKEN'])
+    with urllib.request.urlopen(request,timeout=90) as r:
         data=r.read(limit+1)
     check(len(data)<=limit)
     return data
