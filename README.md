@@ -2,6 +2,19 @@
 
 MG Catalog turns published GitHub releases into installable game and VST3 packages for MG Launcher. A GitHub Action in each product repository packages both platforms and signs a release descriptor. This repository verifies those releases and publishes separate signed [game](https://malevolentgods.github.io/mg-catalog/preview.json) and [plugin](https://malevolentgods.github.io/mg-catalog/plugins.json) catalogs.
 
+## Verifying preview downloads
+
+Get [MG Launcher releases](https://github.com/MalevolentGods/mg-launcher/releases) from the launcher repository. Download the Mac ZIP or Windows installer, `SHA256SUMS` and `SHA256SUMS.sig` from the same release. Verify the list with OpenSSL 3 and a trusted copy of [launcher.pub](launcher.pub), then compare the installer or ZIP digest with the signed list.
+
+```sh
+openssl pkeyutl -verify -pubin -inkey launcher.pub -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
+shasum -a 256 MG-Launcher-macOS-arm64.zip
+```
+
+On Windows use `Get-FileHash .\MG-Launcher-Windows-x64-Setup.exe -Algorithm SHA256` for the file digest. The previews lack Apple notarization and a Windows publisher certificate.
+
+MG Catalog hosts the signed update notices. Starting with Preview 5 the launcher reads `docs/launcher-v2.json` and downloads updates from mg-launcher. Previews 2 through 4 still read `docs/launcher.json` and accept downloads only from mg-catalog. Keep the two compatibility payloads for Previews 4 and 5 here so those installations can upgrade. Leave earlier releases intact.
+
 ## Register a product
 
 1. Choose a lowercase product ID such as `heavy-ordnance` or `lattice`. Get the numeric repository ID with `gh api repos/OWNER/REPO --jq .id`.

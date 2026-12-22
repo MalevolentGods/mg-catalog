@@ -5,7 +5,7 @@ on:
     - cron: '17 * * * *'
   push:
     branches: [main]
-    paths: [docs/launcher.json, games.json, plugins.json, host-results.json, holds.json, publish.py, plugins.py, '*.pub', '.github/workflows/catalog.yml']
+    paths: [docs/launcher.json, docs/launcher-v2.json, games.json, plugins.json, host-results.json, holds.json, publish.py, plugins.py, '*.pub', '.github/workflows/catalog.yml']
 permissions:
   contents: write
   pages: write
