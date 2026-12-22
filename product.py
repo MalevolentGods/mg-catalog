@@ -1,6 +1,7 @@
-import os, subprocess, tempfile
+import json, os, subprocess, tempfile
 from pathlib import Path
-from package import GAMES, TAG, release
+from package import GAMES, TAG, release, sources
+
 
 def main():
     repo = os.environ['GITHUB_REPOSITORY']
@@ -9,34 +10,41 @@ def main():
     if not TAG.fullmatch(tag) or os.environ['GITHUB_REF_TYPE'] != 'tag':
         raise ValueError(tag)
     key = os.environ.pop('MG_KEY')
-    def run(*args):
-        subprocess.run(args,check=True)
+    gh = ['gh', 'release']
+    info = json.loads(subprocess.check_output(
+        gh + ['view', tag, '-R', repo, '--json', 'assets,isDraft']))
+    if info['isDraft'] or any(a['name'] == 'mg-release.json' for a in info['assets']):
+        return
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        win, mac, out = root/'windows',root/'mac',root/'out'
-        win.mkdir()
-        mac.mkdir()
-        pattern = '*Windows*x64*.zip'
-        run('gh','release','download',tag,'-R',repo,'-D',tmp,'-p',pattern,'-p','*macOS*.dmg','-p','*macOS*.zip')
-        def source(glob):
-            (path,) = [p for p in root.glob(glob) if not p.name.startswith('mg-')]
-            return path
-        run('ditto','-x','-k',source(pattern),win)
-        image = source('*macOS*')
-        mounted = image.suffix=='.dmg'
-        if mounted:
-            run('hdiutil','attach','-readonly','-nobrowse','-mountpoint',mac,image)
-        else:
-            run('ditto','-x','-k',image,mac)
+        win, mac, out = root/'windows', root/'mac', root/'out'
+        patterns = {'mac': ('*macOS*.dmg', '*macOS*.zip'), 'windows': ('*Windows*x64*.zip',)}
+        subprocess.run(gh + ['download', tag, '-R', repo, '-D', tmp] +
+                       [a for group in patterns.values() for p in group for a in ('-p', p)], check=True)
+        files = sources(root, patterns)
+        if 'windows' in files:
+            win.mkdir()
+            subprocess.run(['ditto','-x','-k',files['windows'],win],check=True)
+        mounted = False
+        if 'mac' in files:
+            mac.mkdir()
+            image = files['mac']
+            mounted = image.suffix == '.dmg'
+            if mounted:
+                subprocess.run(['hdiutil','attach','-readonly','-nobrowse','-mountpoint',mac,image],check=True)
+            else:
+                subprocess.run(['ditto','-x','-k',image,mac],check=True)
         try:
             pem = root/'product.pem'
             pem.write_text(key)
-            release(identity,tag,mac,win,out,pem)
+            release(identity,tag,mac if 'mac' in files else None,
+                    win if 'windows' in files else None,out,pem)
         finally:
             if mounted:
-                run('hdiutil','detach',mac)
-        run('gh','release','upload',tag,'-R',repo,*out.glob('*.zip'))
-        run('gh','release','upload',tag,'-R',repo,out/'mg-release.json')
+                subprocess.run(['hdiutil','detach',mac],check=True)
+        subprocess.run(gh + ['upload',tag,'-R',repo,*out.glob('*.zip')],check=True)
+        subprocess.run(gh + ['upload',tag,'-R',repo,out/'mg-release.json'],check=True)
+
 
 if __name__=='__main__':
     main()

@@ -1,5 +1,5 @@
 name: MG VST3 packages
-description: Package native VST3 files and sign a release inventory
+description: Package available Windows and macOS VST3 files and sign a release inventory
 inputs:
   signing-key:
     description: Plugin signing key

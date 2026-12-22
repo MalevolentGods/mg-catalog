@@ -1,5 +1,5 @@
 name: MG portable game packages
-description: Package both targets from a published GitHub release on macOS
+description: Package available Windows and macOS builds from a published GitHub release on macOS
 inputs:
   signing-key:
     required: true
