@@ -1,0 +1,20 @@
+name: MG portable game packages
+description: Package both targets from a published GitHub release on macOS
+inputs:
+  signing-key:
+    required: true
+    description: Registered product Ed25519 private key
+  token:
+    required: true
+    description: Release write token
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        MG_KEY: ${{ inputs.signing-key }}
+      run: |
+        set -eu
+        export OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+        python3 "$GITHUB_ACTION_PATH/product.py"

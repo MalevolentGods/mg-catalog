@@ -1,0 +1,5 @@
+{
+ "aegean-cities": {"repo":"oberones/AegeanCities","number":1483895791,"name":"Aegean Cities","exe":"Aegean Cities.exe","genre":"City builder","description":"Build a Bronze Age city, manage trade and lead your people through the Aegean campaigns."},
+ "heavy-ordnance": {"repo":"MalevolentGods/HeavyOrdnance","number":1504854491,"name":"Heavy Ordnance","exe":"Heavy Ordnance.exe","genre":"Artillery","description":"Read the wind, set your firing angle and take turns blasting rival tanks across a changing landscape."},
+ "star-smuggler": {"repo":"oberones/StarSmugger-Go","number":1506333525,"name":"Star Smuggler","exe":"StarSmuggler.exe","genre":"Space trading","description":"Take command of a starship, trade cargo and plot a route through the stars."}
+}
