@@ -29,6 +29,27 @@ def verify(identity, env, kind):
                         '-in',msg,'-sigfile',sig],check=True)
     return json.loads(data)
 
+TARGETS = ('darwin-aarch64', 'windows-x86_64')
+
+
+def check_targets(targets):
+    check(bool(targets) and len(set(targets)) == len(targets) and set(targets) <= set(TARGETS))
+
+
+def catalog_versions(versions):
+    # Older readers require every listed release to include the local target.
+    result = {'versions': [r for r in versions if len(r['builds']) == 2]}
+    single = [r for r in versions if len(r['builds']) == 1]
+    if single:
+        result['platformVersions'] = single
+    return result
+
+
+def prior_releases(products):
+    return {(p['id'], r['tag']): r for p in products
+            for r in p['versions'] + p.get('platformVersions', [])}
+
+
 def listing(identity,g,r,previous):
     tag=r['tag_name']
     assets={a['name']:a for a in r['assets']}
@@ -38,7 +59,7 @@ def listing(identity,g,r,previous):
     descriptor=json.loads(read(base+'mg-release.json',1<<20))
     data=verify(identity,descriptor,'mg.preview.release.v1')
     check(data['tag']==tag and data['id']==identity)
-    check(sorted(b['target'] for b in data['builds'])==['darwin-aarch64','windows-x86_64'])
+    check_targets([b['target'] for b in data['builds']])
     row=dict(**data,release=r['id'],beta=r['prerelease'] or '-' in tag,assets=[])
     for b in data['builds']:
         (part,)=b['parts']
@@ -73,7 +94,7 @@ def reconcile(key):
     dest=Path('docs/preview.json')
     kind='mg.preview.catalog.v1'
     old=verify('catalog',json.loads(dest.read_text()),kind) if dest.exists() else {'games':[],'sequence':0}
-    prev={(g['id'],r['tag']):r for g in old['games'] for r in g['versions']}
+    prev=prior_releases(old['games'])
     games=[]
     for identity,g in GAMES.items():
         api='https://api.github.com/repos/'+g['repo']
@@ -89,7 +110,7 @@ def reconcile(key):
             if len(rows)<100:
                 break
             page+=1
-        games.append(dict(**g,id=identity,versions=versions))
+        games.append(dict(**g,id=identity,**catalog_versions(versions)))
     if old['games']!=games:
         dest.write_bytes(sign(kind,dict(sequence=max(old['sequence']+1,int(time.time())),games=games),key,'catalog'))
 

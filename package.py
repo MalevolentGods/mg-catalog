@@ -1,6 +1,7 @@
 """Portable preview packages. Never execute the input game."""
 import base64, hashlib, json, os, re, subprocess, tempfile, zipfile
 from pathlib import Path
+from fnmatch import fnmatchcase
 
 HERE = Path(__file__).resolve().parent
 GAMES = json.loads((HERE/'games.json').read_text())
@@ -22,8 +23,28 @@ def sign(kind, data, key, identity):
     return encode(dict(kind=kind,keyId=identity,payload=base64.b64encode(payload).decode(),
                        signature=base64.b64encode(signature).decode()))
 
+def sources(folder, patterns):
+    """A missing target is optional. An ambiguous target is a packaging error."""
+    selected = {}
+    for path in folder.iterdir():
+        name = path.name.lower()
+        if name.startswith('mg-') or 'source' in name or not path.is_file():
+            continue
+        for target, globs in patterns.items():
+            if any(fnmatchcase(name, pattern.lower()) for pattern in globs):
+                if target in selected or path in selected.values():
+                    raise ValueError(f'Ambiguous {target} archive: {path.name}')
+                selected[target] = path
+    if not selected:
+        raise ValueError('No supported release archives')
+    print('Packaging:', ', '.join(sorted(selected)), flush=True)
+    return selected
+
+
 def package(folder, out, game, mac):
     root = game['name'] + ('.app' if mac else '')
+    if not mac and not game.get('exe'):
+        raise ValueError('Windows games require an exe in games.json')
     entry = 'Contents/MacOS/'+game['name'] if mac else game['exe']
     src = folder/root if mac else folder
     if not (src/entry).is_file() or src.is_symlink():
@@ -58,7 +79,9 @@ def release(identity,tag,mac,win,out,key):
     out.mkdir(parents=True,exist_ok=True)
     game = GAMES[identity]
     builds = [package(folder,out/f'mg-{identity}-{tag}-{osname}.zip',game,osname=='mac')
-              for folder,osname in [(mac,'mac'),(win,'windows')]]
+              for folder,osname in [(mac,'mac'),(win,'windows')] if folder is not None]
+    if not builds:
+        raise ValueError('No game builds')
     data = dict(id=identity,tag=tag,builds=builds)
     (out/'mg-release.json').write_bytes(sign('mg.preview.release.v1',data,key,identity))
     print(identity,tag,flush=True)

@@ -1,13 +1,12 @@
 """Package registered VST3 releases without loading any plugin code."""
 import io, json, os, re, struct, subprocess, tarfile, tempfile, time, uuid, zipfile
 from pathlib import Path
-from package import HERE, TAG, encode, sha, sign
-from publish import read, check, verify
+from package import HERE, TAG, encode, sha, sign, sources
+from publish import TARGETS, catalog_versions, check_targets, prior_releases, read, check, verify
 
 REGISTRY = json.loads((HERE/'plugins.json').read_text())
 KIND = 'mg.preview.plugins.v1'
 RELEASE = 'mg.preview.plugin.v1'
-TARGETS = ['darwin-aarch64', 'windows-x86_64']
 HOSTS = dict(zip(TARGETS, ['OpenStudio','Ableton Live']))
 
 
@@ -21,7 +20,7 @@ def minimum(module, mac, cid):
     uid = uuid.UUID(cid)
     # FUID constructors may materialize the ID at runtime. Only the two
     # DECLARE_UID products expose the complete ID as a data constant.
-    if cid in (REGISTRY['polyhedra']['classId'],REGISTRY['marbls']['classId']):
+    if any(cid == REGISTRY.get(name, {}).get('classId') for name in ('polyhedra', 'marbls')):
         check((uid.bytes if mac else uid.bytes_le) in module)
     if not mac:
         check(module[:2] == b'MZ' and module[u32(60):][:6] == b'PE\0\0\x64\x86')
@@ -97,12 +96,16 @@ def build(product, source, out, mac, license_text):
 def pack(identity,tag,folder,out,key,license_text):
     check(TAG.fullmatch('v'+tag.removeprefix('v')))
     out.mkdir(parents=True,exist_ok=True)
+    files = sources(folder, {
+        'mac': ('*mac*.zip', '*mac*arm64.tar.gz'),
+        'windows': ('*windows*.zip',),
+    })
     builds = []
     with zipfile.ZipFile(out/'mg-vst3-notices.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
         for target,osname in zip(TARGETS,['mac','windows']):
-            src, = [p for p in folder.iterdir() if not p.name.startswith('mg-')
-                    and osname in p.name.lower() and 'source' not in p.name.lower()
-                    and p.name.endswith(('.zip','.tar.gz'))]
+            if osname not in files:
+                continue
+            src = files[osname]
             row,notices = build(REGISTRY[identity],src,out/f'mg-{identity}-{tag}-{osname}.zip',
                                 osname=='mac',license_text)
             builds.append(row)
@@ -149,10 +152,11 @@ def validate(identity,tag,build,mac,blob):
 def reconcile_plugins(key):
     dest = Path('docs/plugins.json')
     old = verify('catalog',json.loads(dest.read_text()),KIND) if dest.exists() else dict(plugins=[],sequence=0)
-    previous = {(p['id'],r['tag']):r for p in old['plugins'] for r in p['versions']}
+    previous = prior_releases(old['plugins'] + old.get('additionalPlugins', []))
     holds = json.loads(Path('holds.json').read_text())
     evidence = json.loads(Path('host-results.json').read_text())
     plugins = []
+    additional = []
     for identity,product in REGISTRY.items():
         repo = repository(identity)
         api = 'https://api.github.com/repos/'+repo
@@ -169,20 +173,25 @@ def reconcile_plugins(key):
                 check(TAG.fullmatch('v'+tag.removeprefix('v')))
                 base=f'https://github.com/{repo}/releases/download/{tag}/'
                 data=verify(identity,json.loads(read(base+'mg-plugin.json',1<<20)),RELEASE)
-                check((identity,tag)==(data['id'],data['tag']) and len(data['builds'])==2)
+                check((identity,tag)==(data['id'],data['tag']))
+                check_targets([row['package']['target'] for row in data['builds']])
                 check(assets['mg-vst3-notices.zip']['digest']=='sha256:'+data['notices'])
                 prior=previous.get((identity,tag))
-                for n,row in enumerate(data['builds']):
+                prior_builds = {a['package']['target']: a for a in prior['builds']} if prior else {}
+                if prior:
+                    check(set(prior_builds) == {a['package']['target'] for a in data['builds']})
+                for row in data['builds']:
                     b=row['package']
+                    mac = b['target'] == TARGETS[0]
                     name=b['parts'][0]['assetName']
-                    check(name==f"mg-{identity}-{tag}-{'windows' if n else 'mac'}.zip")
+                    check(name==f"mg-{identity}-{tag}-{'mac' if mac else 'windows'}.zip")
                     check(assets[name]['digest']=='sha256:'+b['archiveSha256'])
                     check(assets[name]['size']==b['archiveBytes']<=128<<20)
                     if prior:
-                        check(prior['release']==r['id'] and prior['builds'][n]['package']==b)
-                        check(prior['builds'][n]['inventory']==row['inventory'])
+                        check(prior['release']==r['id'] and prior_builds[b['target']]['package']==b)
+                        check(prior_builds[b['target']]['inventory']==row['inventory'])
                     else:
-                        validate(identity,tag,row,n==0,read(base+name,b['archiveBytes']))
+                        validate(identity,tag,row,mac,read(base+name,b['archiveBytes']))
                     row['hold']=holds.get(b['archiveSha256'],'')
                     row['results']=[]
                     for result in evidence:
@@ -197,11 +206,12 @@ def reconcile_plugins(key):
             if len(rows)<100:
                 break
             page+=1
-        if versions:
-            plugins.append(dict(**product,id=identity,repo=repo,versions=versions))
-    if plugins!=old['plugins'] or not dest.exists():
+        entry = dict(**product, id=identity, repo=repo, **catalog_versions(versions))
+        # Earlier plugin readers reject registrations without a dual-platform build.
+        (plugins if entry['versions'] else additional).append(entry)
+    if plugins != old['plugins'] or additional != old.get('additionalPlugins', []) or not dest.exists():
         dest.with_suffix('.tmp').write_bytes(sign(KIND,dict(sequence=max(int(time.time()),old['sequence']+1),
-                                                             plugins=plugins),key,'catalog'))
+                                                             plugins=plugins, additionalPlugins=additional),key,'catalog'))
         dest.with_suffix('.tmp').replace(dest)
 
 

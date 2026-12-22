@@ -1,6 +1,6 @@
 # MG Launcher developer catalog
 
-MG Catalog turns published GitHub releases into installable game and VST3 packages for MG Launcher. A GitHub Action in each product repository packages both platforms and signs a release descriptor. This repository verifies those releases and publishes separate signed [game](https://malevolentgods.github.io/mg-catalog/preview.json) and [plugin](https://malevolentgods.github.io/mg-catalog/plugins.json) catalogs.
+MG Catalog turns published GitHub releases into installable game and VST3 packages for MG Launcher. A GitHub Action in each product repository detects and packages the available platforms and signs a release descriptor. This repository verifies those releases and publishes separate signed [game](https://malevolentgods.github.io/mg-catalog/preview.json) and [plugin](https://malevolentgods.github.io/mg-catalog/plugins.json) catalogs.
 
 ## Verifying preview downloads
 
@@ -19,21 +19,29 @@ MG Catalog hosts the signed update notices. Starting with Preview 5 the launcher
 
 1. Choose a lowercase product ID such as `heavy-ordnance` or `lattice`. Get the numeric repository ID with `gh api repos/OWNER/REPO --jq .id`.
 2. Add an entry under that product ID in the appropriate registry. Both registries use `number` for the repository ID and include `name`, `genre` and `description`.
-   - **Games** — In [games.json](games.json), also set `repo` to `OWNER/REPO` and `exe` to the Windows executable filename.
+   - **Games** — In [games.json](games.json), also set `repo` to `OWNER/REPO` and, when shipping Windows builds, set `exe` to the Windows executable filename.
    - **VST3 plugins** — In [plugins.json](plugins.json), set `classId` to the processor class ID as 32 uppercase hexadecimal digits. The publisher expects the repository at `MalevolentGods/<id>-vst`.
 3. Commit the product’s Ed25519 public key in PEM format as `<id>.pub` at the catalog root. Store the private PEM only in the product repository’s release workflow secrets. The examples use `MG_GAME_SIGNING_KEY` and `MG_VST3_SIGNING_KEY`.
 4. Merge the registration. Replace `REVIEWED_SHA` below with the full commit SHA of a reviewed catalog revision that includes the product.
 
+## Release on one or both platforms
+
+Use the packaging action at a reviewed revision that supports automatic detection. Upload Windows, macOS or both before packaging. For example, attach only `Example-Windows-x64.zip` for a Windows game or only `Example-mac-arm64.zip` for a Mac plugin. No platform setting is required. Reserve `mg-` for generated files and exclude `source` from original binary archive names.
+
+Check the detected platforms in the job log. A missing file counts as an omitted platform, even if an upload failed. Ambiguous archives, invalid packages and releases with no matching files fail packaging. If a build arrives after the descriptor is signed, publish it under a new tag.
+
+The launcher offers the latest compatible version independently on each OS. Registered products with no matching version stay visible in gray. The signed catalogs keep builds for both systems in `versions`, with other releases in `platformVersions`. Plugin registrations without any release for both systems go in `additionalPlugins`. Preview 5 and earlier ignore these new fields. Update the catalog publisher and launcher before adopting the new actions in product workflows.
+
 ## Publish a game
 
-Create a public GitHub release for a tag such as `v1.2.0` or `v1.2.0-beta.1`. Attach exactly one original asset per platform. Use the registered `name` for `<Name>` and avoid symlinks in the game files.
+Create a public GitHub release for a tag such as `v1.2.0` or `v1.2.0-beta.1`. Attach exactly one original asset per platform you are shipping. Use the registered `name` for `<Name>` and avoid symlinks in the game files.
 
 | Platform | Asset pattern | Required layout |
 | --- | --- | --- |
 | Apple Silicon | `*macOS*.dmg` or `*macOS*.zip` | `<Name>.app/Contents/MacOS/<Name>` at the image or archive root |
 | Windows x64 | `*Windows*x64*.zip` | Portable game with the registered `exe` at the archive root |
 
-In the product’s tag workflow, grant the packaging job `contents: write` and run this step on macOS after both uploads finish.
+In the product’s tag workflow, grant the packaging job `contents: write` and run this step on macOS after all intended uploads finish.
 
 ```yaml
 - name: Package game for MG Launcher
@@ -43,18 +51,18 @@ In the product’s tag workflow, grant the packaging job `contents: write` and r
     token: ${{ github.token }}
 ```
 
-Confirm the release now includes two inventory ZIPs and the signed `mg-release.json` descriptor.
+Confirm the release now includes one inventory ZIP per detected platform and the signed `mg-release.json` descriptor.
 
 ## Publish a VST3 plugin
 
-Include a root `LICENSE` in the tagged source. Publish a public release such as `v1.2.0` and attach one binary archive per platform. Use filenames such as `Lattice-mac-arm64.zip` and `Lattice-windows-x64.zip`. The Mac archive can also end in `arm64.tar.gz`. Reserve the `mg-` prefix for generated assets and keep `source` out of binary archive names.
+Include a root `LICENSE` in the tagged source. Publish a public release such as `v1.2.0` and attach one binary archive per platform you are shipping. Use filenames such as `Lattice-mac-arm64.zip` and `Lattice-windows-x64.zip`. The Mac archive can also end in `arm64.tar.gz`. Reserve the `mg-` prefix for generated assets and keep `source` out of binary archive names.
 
 Place the bundle at the archive root, using the registered name exactly.
 
 - **Apple Silicon** — `<Name>.vst3/Contents/MacOS/<Name>`
 - **Windows x64** — `<Name>.vst3/Contents/x86_64-win/<Name>.vst3`
 
-In the product’s tag workflow, grant the packaging job `contents: write` and run this step after both uploads finish.
+In the product’s tag workflow, grant the packaging job `contents: write` and run this step after all intended uploads finish.
 
 ```yaml
 - name: Package VST3 for MG Launcher
@@ -64,7 +72,7 @@ In the product’s tag workflow, grant the packaging job `contents: write` and r
     token: ${{ github.token }}
 ```
 
-Confirm the release includes two package ZIPs, `mg-vst3-notices.zip` and the signed `mg-plugin.json` descriptor. Keep the original binaries, source releases and notices available.
+Confirm the release includes one package ZIP per detected platform, `mg-vst3-notices.zip` and the signed `mg-plugin.json` descriptor. Keep the original binaries, source releases and notices available.
 
 ### Review host compatibility
 
