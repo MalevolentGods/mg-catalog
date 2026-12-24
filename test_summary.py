@@ -139,7 +139,7 @@ class Workflow(unittest.TestCase):
             self.assertNotIn(forbidden, deploy)
         for required in ('needs: publish', '!cancelled()', "github.ref == 'refs/heads/main'",
                          "needs.publish.result == 'failure'", 'ref: main', 'persist-credentials: false',
-                         'runner.temp }}/site', 'steps.pages.outcome'):
+                         'runner.temp }}/site', 'include-hidden-files: true', 'steps.pages.outcome'):
             self.assertIn(required, deploy)
         self.assertEqual(deploy.count('github-pages-${{ github.run_attempt }}'), 2)
         self.assertIn('concurrency: preview-catalog', publisher)
