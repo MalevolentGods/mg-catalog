@@ -116,6 +116,17 @@ class PlatformReleases(unittest.TestCase):
             self.assertEqual(len(item.get('platformVersions', [])), int(mac != win))
             self.assertEqual(len(publish.prior_releases([item])), int(mac or win))
 
+            if mac or win:
+                target = publish.TARGETS[0 if mac else 1]
+                evidence = dict(id='cumulus', tag='v1.0.0', target=target, archiveSha256='0' * 64,
+                                host='Example', hostVersion='1', os='fixture', scope='smoke',
+                                outcome='pass', reference='fixture', reviewer='fixture')
+                Path('host-results.json').write_bytes(package.encode([evidence]))
+                with self.assertRaises(ValueError):
+                    plugins.reconcile_plugins(None)
+                self.assertEqual(dest.read_bytes(), first)
+                Path('host-results.json').write_text('[]')
+
     def test_mixed_history_and_invalid_targets(self):
         dual = dict(tag='v1.0.0', builds=[{}, {}])
         single = dict(tag='v2.0.0', builds=[{}])
