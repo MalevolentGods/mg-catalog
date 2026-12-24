@@ -5,16 +5,28 @@ on:
     - cron: '17 * * * *'
   push:
     branches: [main]
-    paths: [docs/launcher.json, docs/launcher-v2.json, games.json, plugins.json, host-results.json, holds.json, publish.py, plugins.py, reconcile.sh, '*.pub', '.github/workflows/catalog.yml']
-permissions:
-  actions: read
-  contents: write
-  pages: write
-  id-token: write
+    paths:
+      - docs/launcher.json
+      - docs/launcher-v2.json
+      - games.json
+      - plugins.json
+      - host-results.json
+      - holds.json
+      - publish.py
+      - plugins.py
+      - package.py
+      - catalog_summary.py
+      - reconcile.sh
+      - stage_pages.sh
+      - '*.pub'
+      - '.github/workflows/catalog.yml'
+permissions: {}
 concurrency: preview-catalog
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -27,12 +39,41 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MG_KEY: ${{ secrets.MG_PREVIEW_SIGNING_KEY }}
+      - name: Summarize the final publication attempt
+        if: ${{ !cancelled() }}
+        env:
+          PUBLICATION: ${{ toJSON(steps.reconcile.outputs) }}
+        run: |
+          python3 catalog_summary.py publish 2>/dev/null || echo '::warning::Publication summary unavailable. Check the reconciliation step.'
+      - name: Fail for a retained feed or missing result
+        if: steps.reconcile.outputs.failed != 'false'
+        run: exit 1
+
+  deploy:
+    needs: publish
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.publish.result == 'success' || needs.publish.result == 'failure') }}
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Stage committed Pages files from current main
+        id: snapshot
+        run: bash stage_pages.sh "$RUNNER_TEMP/site"
       - uses: actions/upload-pages-artifact@v3
         id: site
         with:
           name: github-pages-${{ github.run_attempt }}
-          path: docs
+          path: ${{ runner.temp }}/site
       - name: Wait for the uploaded site to appear in the run artifact list
+        id: visibility
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ steps.site.outputs.artifact_id }}
@@ -47,8 +88,15 @@ jobs:
           echo "::error::Pages artifact $ARTIFACT_ID did not appear within two minutes"
           exit 1
       - uses: actions/deploy-pages@v4
+        id: pages
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-      - name: Report rejected feed after deploying successful feeds
-        if: steps.reconcile.outputs.failed == 'true'
-        run: exit 1
+      - name: Report the Pages result
+        if: ${{ !cancelled() }}
+        env:
+          DEPLOY_SHA: ${{ steps.snapshot.outputs.sha }}
+          UPLOAD: ${{ steps.site.outcome }}
+          VISIBILITY: ${{ steps.visibility.outcome }}
+          DEPLOYMENT: ${{ steps.pages.outcome }}
+        run: |
+          python3 catalog_summary.py deploy 2>/dev/null || echo '::warning::Deployment summary unavailable. Check the Pages steps.'

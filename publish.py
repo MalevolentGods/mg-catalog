@@ -1,5 +1,6 @@
 """Reconcile approved product releases, keeping the last snapshot on network errors."""
 import base64, json, os, subprocess, tempfile, time, urllib.request, zipfile
+import re
 from pathlib import Path
 from package import GAMES, TAG, OPENSSL, sha, sign
 
@@ -32,6 +33,37 @@ def verify(identity, env, kind):
 TARGETS = ('darwin-aarch64', 'windows-x86_64')
 
 
+def valid_origin(value):
+    """Match the launcher's canonical DNS authority without resolving it."""
+    if not isinstance(value, str) or not value.startswith('wss://'):
+        return False
+    host = value[6:]
+    if '.' not in host or len(host) > 253:
+        return False
+    labels = host.split('.')
+    # URL parsers treat a numeric final label as an IPv4 address or an error.
+    if re.fullmatch(r'[0-9]+|0x[0-9a-f]*', labels[-1]):
+        return False
+    for label in labels:
+        if not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label):
+            return False
+        if label.startswith('xn--'):
+            try:
+                label.encode('ascii').decode('idna')
+            except UnicodeError:
+                return False
+    return True
+
+
+def registry_fields(identity, game):
+    fields = game.copy()
+    if 'connect' in fields and not valid_origin(fields['connect']):
+        del fields['connect']
+        product = identity if re.fullmatch('[a-z0-9-]+', identity) else 'game'
+        print(f'::warning::Omitted invalid Connect origin for {product}')
+    return fields
+
+
 def check_targets(targets):
     check(bool(targets) and len(set(targets)) == len(targets) and set(targets) <= set(TARGETS))
 
@@ -59,6 +91,8 @@ def listing(identity,g,r,previous):
     descriptor=json.loads(read(base+'mg-release.json',1<<20))
     data=verify(identity,descriptor,'mg.preview.release.v1')
     check(data['tag']==tag and data['id']==identity)
+    # Only the registry can designate an account service.
+    data.pop('connect', None)
     check_targets([b['target'] for b in data['builds']])
     row=dict(**data,release=r['id'],beta=r['prerelease'] or '-' in tag,assets=[])
     for b in data['builds']:
@@ -110,7 +144,7 @@ def reconcile(key):
             if len(rows)<100:
                 break
             page+=1
-        games.append(dict(**g,id=identity,**catalog_versions(versions)))
+        games.append(dict(**registry_fields(identity, g),id=identity,**catalog_versions(versions)))
     if old['games']!=games:
         dest.write_bytes(sign(kind,dict(sequence=max(old['sequence']+1,int(time.time())),games=games),key,'catalog'))
 

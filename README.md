@@ -132,3 +132,57 @@ Rotate the shared app key by replacing it in every environment, testing both own
 The [Reconcile preview releases workflow](.github/workflows/catalog.yml) also runs on a schedule at 17 minutes past the hour. GitHub can delay scheduled runs. If dispatch fails, rerun only the failed notification job or run Notify catalog on main with the existing tag. A successful dispatch means GitHub accepted the request. Check the reconciliation and Pages deployment, then verify the live signed feed contains the release and expected platforms. If needed, run reconciliation manually from GitHub Actions in this repository. One catalog can publish even if the other fails.
 
 If a release is missing, check that it is public, out of draft and has the expected signed descriptor. Publish fixes under a new tag. Never overwrite a published package.
+
+### Read the Actions results
+
+Publication and Pages deployment run as separate jobs in the same serialized workflow. Only the publisher can push or sign. It reports the final attempt's base, any confirmed push, and the signed sequences and changes for each catalog. A discovered change on a rejected commit has **not** reached main. An unchanged scan creates no commit and keeps both sequences.
+
+After publication succeeds or fails on main, the deployment job checks out main again. It stages only committed files under `docs/` from the recorded SHA, including launcher notices. The event SHA, the bot's push and the deployed SHA can differ. Cancelled runs and other refs skip deployment. A reporting error produces a warning and cannot turn a failed publication or deployment into a success.
+
+| Observation | Next step |
+| --- | --- |
+| The game feed is retained while a new VST3 build publishes. | The run fails, but Pages can serve the new plugin and the previous game feed. Inspect game verification and signing. The next successful scan picks up the missed changes automatically. |
+| Both scans fail or a push is rejected. | A committed launcher notice can still deploy. Check the scan logs or main rules. A competing update causes a rescan from main, with three attempts total. After exhaustion, rerun on main. Never force push. |
+| A push succeeds but the Pages upload, visibility check or deployment fails. | Keep the verified commit. Check the failed step and Pages permissions. Retry the deployment from current main. Each attempt uses its own artifact name. |
+| The summary is missing. | Inspect the publisher push and Pages step results before announcing a release. Check the live files against the deployed SHA. Do not republish assets just to regenerate a summary. |
+
+For an authorized rollout, record the run URL, confirmed push or no change, deployed SHA, both signed sequences and public URLs. Compare each response byte for byte with `git show <deployed-sha>:docs/<filename>` after fetching the commit. Verify the feed signatures with `catalog.pub` and the launcher notices with `launcher.pub`. Recheck mismatches after Pages propagation and check for a newer deployment before claiming success.
+
+| File | Signed kind |
+| --- | --- |
+| [preview.json](https://malevolentgods.github.io/mg-catalog/preview.json) | `mg.preview.catalog.v1` |
+| [plugins.json](https://malevolentgods.github.io/mg-catalog/plugins.json) | `mg.preview.plugins.v1` |
+| [launcher.json](https://malevolentgods.github.io/mg-catalog/launcher.json) | `mg.launcher.preview.v1` |
+| [launcher-v2.json](https://malevolentgods.github.io/mg-catalog/launcher-v2.json) | `mg.launcher.preview.v1` |
+
+**Rollback.** Revert the faulty source or registry change, keeping the newest verified feeds as the starting point. Let the publisher sign changed content at higher sequences. Never copy an older signed sequence over a newer one. Keep compatibility holds and host reviews tied to the exact archive digest.
+
+## Optional services and registration review
+
+Review registration changes with a maintainer. Confirm the repository owner and numeric ID, verify the product signing key with its owner, and record the review reference. Review external origins separately before enabling or changing them. Routine verified releases stay automatic.
+
+Only `games.json` can select a game's optional `connect` origin. Use a canonical lowercase DNS origin such as `wss://connect.example.org`. Credentials, IP addresses, explicit ports, paths (including a trailing slash), query strings and fragments are invalid. The publisher warns and omits an invalid field while retaining the game. It still checks repository identity, signatures and packages. Packaging, publication and deployment never probe the service.
+
+### Dan's Grove review
+
+The current registration stays in place during review. The [launcher contract](https://github.com/MalevolentGods/mg-launcher/blob/eb159e4b2a247b89305ed560b788fbb22c4ccfb7/docs/connect.md) requires a compatible launcher and an installed Dan's Grove build at least `v0.6.0-alpha.3`. Preserve prerelease opt-in. Confirm the published launcher version and record the remaining evidence before announcing availability.
+
+| Review item | Evidence or outstanding check |
+| --- | --- |
+| Origin and operator | [Registration PR #4](https://github.com/MalevolentGods/mg-catalog/pull/4) records `wss://mg.distributed-authoring-nexus.com`. Confirm the accountable operator and domain control. |
+| Account data | The reviewed service design stores email addresses and salted password hashes. The launcher keeps its session in memory. Confirm the deployed configuration and email provider handling with the operator. |
+| Retention and deletion | Account and backup retention periods and the deletion contact are unconfirmed. Record them with the review. |
+| TLS and email | Obtain dated evidence of a trusted certificate, the expected host without redirects, registration email delivery and password reset with a test mailbox. Live checks remain unconfirmed. |
+| Account flow | Record sign-in, sign-out, revocation, expiry and a game-scoped host grant. Keep credentials, grants, personal data and raw logs out of the review. Live checks remain unconfirmed. |
+
+Coordinate the following checks with the launcher maintainer on macOS and Windows. Record OS, launcher and game versions, reachability and results. Mark untested cases explicitly.
+
+- Check that an older game build hides online controls. On a compatible build, Play clears both Connect variables, Join passes only the origin, and Host requires sign-in and a scoped grant.
+- Block Connect while leaving distribution available. Without an account, discover, download, install, update, repair, play and remove a game. With the network off, start an installed game with the launcher closed.
+- To withdraw a service, remove only its registry field and publish a higher-sequence signed feed. Rehearse this with a controlled feed. After refresh, confirm that online controls disappear and Play still works. Offline clients can keep the older metadata until they refresh.
+
+## Local publisher checks
+
+Run `python3 -m unittest discover -v`, `bash -n reconcile.sh`, `bash -n stage_pages.sh`, `git diff --check` and, when available, `actionlint .github/workflows/catalog.yml`. Check each registry with `python3 -m json.tool games.json > /dev/null` and the equivalent command for `plugins.json`.
+
+The tests use synthetic packages, disposable signing keys and a local bare Git remote. Never run `reconcile.sh` directly in a development checkout. It switches revisions and can push to main.
