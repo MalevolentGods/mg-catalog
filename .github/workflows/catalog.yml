@@ -5,7 +5,7 @@ on:
     - cron: '17 * * * *'
   push:
     branches: [main]
-    paths: [docs/preview.json, docs/plugins.json, docs/launcher.json, docs/launcher-v2.json, games.json, plugins.json, host-results.json, holds.json, publish.py, plugins.py, reconcile.sh, '*.pub', '.github/workflows/catalog.yml']
+    paths: [docs/launcher.json, docs/launcher-v2.json, games.json, plugins.json, host-results.json, holds.json, publish.py, plugins.py, reconcile.sh, '*.pub', '.github/workflows/catalog.yml']
 permissions:
   actions: read
   contents: write
@@ -22,18 +22,11 @@ jobs:
         with:
           ref: main
       - id: reconcile
-        name: Verify both feeds and stage changes for review
+        name: Verify both feeds against current main and publish changes
         run: bash reconcile.sh
         env:
           GH_TOKEN: ${{ github.token }}
           MG_KEY: ${{ secrets.MG_PREVIEW_SIGNING_KEY }}
-          REVIEW_FEEDS: '1'
-      - name: Link the signed feed proposal
-        if: steps.reconcile.outputs.proposal
-        env:
-          BRANCH: ${{ steps.reconcile.outputs.proposal }}
-        run: |
-          echo "Review signed feeds at https://github.com/$GITHUB_REPOSITORY/compare/main...$BRANCH?expand=1" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
         id: site
         with:

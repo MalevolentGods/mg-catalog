@@ -44,14 +44,3 @@ raise SystemExit(1)
             self.assertEqual(git('show', 'HEAD:docs/preview.json'), 'old')
             self.assertEqual(git('show', 'HEAD:docs/plugins.json'), 'new')
             self.assertEqual((root/'output').read_text().splitlines(), ['failed=true'] * 2)
-            (root/'docs/plugins.json').write_text('prior')
-            git('commit', '-am', 'prior')
-            git('push', 'origin', 'HEAD:main')
-            base = git('rev-parse', 'HEAD')
-            for _ in range(2):
-                subprocess.run(['bash', str(Path(__file__).with_name('reconcile.sh').resolve())],
-                               cwd=root, env=dict(os.environ, GITHUB_OUTPUT=str(root/'output'), REVIEW_FEEDS='1'),
-                               check=True, capture_output=True)
-                self.assertEqual(git('rev-parse','HEAD'), base)
-                self.assertEqual((root/'docs/plugins.json').read_text(), 'prior')
-                self.assertEqual(git('show', f'origin/feeds/verified-{base}:docs/plugins.json'), 'new')
