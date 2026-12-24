@@ -18,7 +18,16 @@ for attempt in 1 2 3; do
   if ! git diff --cached --quiet; then
     git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
       commit -m "Refresh verified releases"
-    if ! git push origin HEAD:main; then
+    if [[ "${REVIEW_FEEDS:-}" == 1 ]]; then
+      # Keep one immutable proposed update per reviewed base. Never deploy the
+      # generated working tree until it has passed review and landed on main.
+      branch="feeds/verified-$base"
+      if [[ -z "$(git ls-remote origin "refs/heads/$branch")" ]]; then
+        git push origin "HEAD:refs/heads/$branch"
+      fi
+      echo "proposal=$branch" >> "$GITHUB_OUTPUT"
+      git switch --detach "$base"
+    elif ! git push origin HEAD:main; then
       remote=$(git ls-remote origin refs/heads/main | cut -f1)
       if [[ "$remote" == "$base" || "$attempt" == 3 ]]; then
         exit 1
