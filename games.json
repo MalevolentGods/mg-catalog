@@ -1,6 +1,6 @@
 {
  "aegean-cities": {"repo":"oberones/AegeanCities","number":1483895791,"name":"Aegean Cities","exe":"Aegean Cities.exe","genre":"City builder","description":"Build a Bronze Age city, manage trade and lead your people through the Aegean campaigns."},
  "dans-grove": {"repo":"MalevolentGods/dans-grove-releases","number":1506554430,"name":"Dan's Grove","exe":"Dan's Grove.exe","connect":"wss://mg.distributed-authoring-nexus.com","genre":"Farming and tactics RPG","description":"Tend a magical grove, craft gear and lead three spirits into turn-based battles where even the bosses can be spared."},
- "heavy-ordnance": {"repo":"MalevolentGods/HeavyOrdnance","number":1504854491,"name":"Heavy Ordnance","exe":"Heavy Ordnance.exe","genre":"Artillery","description":"Read the wind, set your firing angle and take turns blasting rival tanks across a changing landscape."},
+ "heavy-ordnance": {"repo":"MalevolentGods/HeavyOrdnance","number":1504854491,"name":"Heavy Ordnance","exe":"Heavy Ordnance.exe","connect":"wss://mg.distributed-authoring-nexus.com","genre":"Artillery","description":"Read the wind, set your firing angle and take turns blasting rival tanks across a changing landscape."},
  "star-smuggler": {"repo":"oberones/StarSmugger-Go","number":1506333525,"name":"Star Smuggler","exe":"StarSmuggler.exe","genre":"Space trading","description":"Take command of a starship, trade cargo and plot a route through the stars."}
 }
