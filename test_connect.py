@@ -146,3 +146,9 @@ class GamePublication(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.scan()
         self.assertEqual(self.dest.read_bytes(), before)
+
+
+class HeavyOrdnanceRegistration(unittest.TestCase):
+    def test_uses_shared_origin(self):
+        games = package.GAMES
+        self.assertEqual(games["heavy-ordnance"]["connect"], games["dans-grove"]["connect"])
