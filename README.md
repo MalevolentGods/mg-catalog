@@ -121,7 +121,22 @@ Reuse the existing **MG Catalog Notifier** GitHub App. Keep it installed only on
 
 1. Get the **Client ID** from the [app settings](https://github.com/organizations/MalevolentGods/settings/apps/mg-catalog-notifier). The numeric App ID and installation ID are different values. Obtain the shared private key PEM from secure storage or ask the app administrator to configure the secret.
 2. In the **product repository**, open **Settings → Environments** and create or select `catalog-notify`. Under **Deployment branches and tags**, choose **Selected branches and tags**. Allow only the branch `main` and no tags. Save this restriction before adding credentials.
-3. Under **Environment variables**, add `MG_CATALOG_CLIENT_ID` with the Client ID. Under **Environment secrets**, add `MG_CATALOG_PRIVATE_KEY` with the complete multiline app PEM, including its BEGIN and END lines. Keep the PEM out of the repository and workflow files. The product and catalog signing keys stay in their respective packaging and publishing jobs.
+3. Use the GitHub CLI to configure the product’s `catalog-notify` environment. Sign in with `gh auth login` if needed. Replace `OWNER/REPO` with the **product repository** and `YOUR_CLIENT_ID` with the Client ID from step 1. Adjust the path if you saved the shared PEM elsewhere.
+
+   ```sh
+   repo='OWNER/REPO'
+   client_id='YOUR_CLIENT_ID'
+   pem="$HOME/.mg-signing/mg-catalog-notifier.pem"
+
+   gh variable set MG_CATALOG_CLIENT_ID --repo "$repo" --env catalog-notify --body "$client_id"
+   gh secret set MG_CATALOG_PRIVATE_KEY --repo "$repo" --env catalog-notify < "$pem"
+   gh secret list --repo "$repo" --env catalog-notify
+   ```
+
+   The `< "$pem"` redirect reads the complete file, preserving the BEGIN and END lines and the line breaks between them. Use the original shared app PEM without Base64 encoding or replacing newlines with literal `\n`. Keep it outside the repository. The game, plugin and catalog signing keys are separate.
+
+   Confirm that `MG_CATALOG_PRIVATE_KEY` appears in the list. This checks that the secret exists. Step 5 tests authentication. If the workflow reports `Invalid key type`, check that the file is the shared **MG Catalog Notifier** private key, repeat the `gh secret set` command and rerun **Notify catalog**.
+
 4. Protect workflow changes on `main`. In `.github/workflows/notify-catalog.yml`, use `environment: catalog-notify` only on the job dispatched on `main`. Pass `client-id: ${{ vars.MG_CATALOG_CLIENT_ID }}` and `private-key: ${{ secrets.MG_CATALOG_PRIVATE_KEY }}` to the pinned [notification action](notify/action.yml) with `mode: publish`. This job must never check out product code or run release artifacts.
 5. Once the workflow is on `main` and a signed release is public, open **Actions → Notify catalog → Run workflow** in the product repository. Select `main` and enter the exact published tag. Confirm the job succeeds and `mg-catalog-notifier[bot]` starts a [catalog run](https://github.com/MalevolentGods/mg-catalog/actions/workflows/catalog.yml). [Verify publication](#verify-publication) in the live feed. This test reuses the existing release.
 
